@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHRONA - Aesthetic Task Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus+Jakarta+Sans', sans-serif; background: radial-gradient(circle at top right, #1e293b, #0f172a); }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .slide-anim { animation: slideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        .active-tab { border-bottom: 2px solid #fbbf24; color: #fbbf24; }
+    </style>
+</head>
+<body class="text-gray-200 min-h-screen flex items-center justify-center p-6">
+
+    <div class="w-full max-w-lg glass rounded-[40px] p-8 shadow-2xl">
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-yellow-500 to-yellow-200 mb-2">CHRONA</h1>
+            <p class="text-[10px] uppercase tracking-[0.5em] text-gray-500">Elegant Task Management</p>
+        </div>
+
+        <div class="glass rounded-3xl p-4 mb-8">
+            <input type="text" id="taskInput" placeholder="Tulis rencana hebatmu..." class="w-full bg-transparent p-3 outline-none text-sm placeholder:text-gray-600 mb-2">
+            <div class="flex items-center justify-between border-t border-white/5 pt-3">
+                <input type="datetime-local" id="dateInput" class="bg-transparent text-[10px] text-gray-400 outline-none cursor-pointer">
+                <button onclick="addTask()" class="bg-yellow-500 hover:bg-yellow-400 text-black text-xs font-bold px-6 py-2 rounded-full transition-all active:scale-95">TAMBAH</button>
+            </div>
+        </div>
+
+        <div class="flex justify-between mb-6 px-2 text-[10px] font-bold tracking-widest text-gray-500">
+            <button onclick="switchCategory('Baru')" id="tabBaru" class="pb-2 active-tab transition-all">BARU</button>
+            <button onclick="switchCategory('Proses')" id="tabProses" class="pb-2 transition-all">PROSES</button>
+            <button onclick="switchCategory('Selesai')" id="tabSelesai" class="pb-2 transition-all">SELESAI</button>
+        </div>
+
+        <div id="slideContent" class="min-h-[280px]">
+            </div>
+
+        <div class="flex items-center justify-between mt-8 pt-6 border-t border-white/5">
+            <button onclick="prevTask()" class="text-gray-500 hover:text-yellow-500">⬅</button>
+            <span id="pageCounter" class="text-[10px] font-mono text-gray-600">01 / 01</span>
+            <button onclick="nextTask()" class="text-gray-500 hover:text-yellow-500">➡</button>
+        </div>
+    </div>
+
+    <script>
+        let tasks = JSON.parse(localStorage.getItem('chrona_v3')) || [];
+        let currentCategory = 'Baru';
+        let currentIndex = 0;
+
+        function addTask() {
+            const name = document.getElementById('taskInput').value;
+            const date = document.getElementById('dateInput').value;
+            if(!name) return;
+
+            tasks.push({
+                id: Date.now(),
+                name: name,
+                date: date,
+                status: 'Baru',
+                created: new Date().toLocaleDateString('id-ID')
+            });
+
+            document.getElementById('taskInput').value = '';
+            currentCategory = 'Baru'; 
+            currentIndex = filterTasks().length - 1;
+            save();
+        }
+
+        function switchCategory(cat) {
+            currentCategory = cat;
+            currentIndex = 0;
+            updateTabs();
+            render();
+        }
+
+        function updateTabs() {
+            ['Baru', 'Proses', 'Selesai'].forEach(cat => {
+                document.getElementById('tab' + cat).classList.remove('active-tab');
+            });
+            document.getElementById('tab' + currentCategory).classList.add('active-tab');
+        }
+
+        function filterTasks() {
+            return tasks.filter(t => t.status === currentCategory);
+        }
+
+        function moveTask(id, newStatus) {
+            const idx = tasks.findIndex(t => t.id === id);
+            tasks[idx].status = newStatus;
+            currentIndex = 0;
+            save();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            currentIndex = 0;
+            save();
+        }
+
+        function save() {
+            localStorage.setItem('chrona_v3', JSON.stringify(tasks));
+            render();
+        }
+
+        function nextTask() { if(currentIndex < filterTasks().length - 1) { currentIndex++; render(); } }
+        function prevTask() { if(currentIndex > 0) { currentIndex--; render(); } }
+
+        function render() {
+            const container = document.getElementById('slideContent');
+            const counter = document.getElementById('pageCounter');
+            const filtered = filterTasks();
+
+            if(filtered.length === 0) {
+                container.innerHTML = `<div class="h-[280px] flex items-center justify-center text-gray-600 italic text-xs">Belum ada tugas di kategori ini</div>`;
+                counter.innerText = "00 / 00";
+                return;
+            }
+
+            const t = filtered[currentIndex];
+            counter.innerText = `${(currentIndex + 1).toString().padStart(2, '0')} / ${filtered.length.toString().padStart(2, '0')}`;
+
+            let actionButtons = '';
+            if(t.status === 'Baru') {
+                actionButtons = `<button onclick="moveTask(${t.id}, 'Proses')" class="w-full py-3 glass rounded-2xl text-[10px] font-bold hover:bg-yellow-500 hover:text-black transition-all">MULAI KERJAKAN</button>`;
+            } else if(t.status === 'Proses') {
+                actionButtons = `<button onclick="moveTask(${t.id}, 'Selesai')" class="w-full py-3 bg-green-600/20 text-green-500 rounded-2xl text-[10px] font-bold hover:bg-green-600 hover:text-white transition-all">TANDAI SELESAI</button>`;
+            }
+
+            container.innerHTML = `
+                <div class="slide-anim">
+                    <div class="mb-4 flex justify-between items-center">
+                        <span class="text-[9px] bg-white/5 px-3 py-1 rounded-full text-gray-400 tracking-tighter">${t.created}</span>
+                        <button onclick="deleteTask(${t.id})" class="text-gray-600 hover:text-red-500 text-xs">Hapus</button>
+                    </div>
+                    <h2 class="text-2xl font-light leading-tight mb-4 text-white">${t.name}</h2>
+                    <div class="flex items-center gap-2 mb-10 text-gray-500">
+                        <span class="text-xs">📅</span>
+                        <span class="text-[10px]">${t.date ? t.date.replace('T', ' • ') : 'Tanpa Tenggat'}</span>
+                    </div>
+                    ${actionButtons}
+                </div>
+            `;
+        }
+
+        updateTabs();
+        render();
+    </script>
+</body>
+</html>
